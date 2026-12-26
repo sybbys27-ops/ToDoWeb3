@@ -633,7 +633,7 @@
             vertical-align: middle;
         }
         .delete-btn:hover { transform: scale(1.2); }
-    .tab-btn[data-tab="5"]{background:#e2e8f0}.gemini-view{display:none;flex-direction:column;gap:8px}#gemini-question{width:100%;box-sizing:border-box;height:75px;padding:8px;resize:vertical}#gemini-answer{min-height:140px;padding:10px;background:white;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #ccc;font-size:13px}.gemini-toolbar{display:flex;align-items:center;gap:8px}.gemini-toolbar:has(#gemini-pick-image){gap:4px;flex-wrap:nowrap;min-width:0}.gemini-toolbar:has(#gemini-pick-image)>button{font-size:11px;white-space:nowrap;padding:4px 3px;min-width:0;flex:1 1 0;line-height:1.2}#gemini-status{font-size:12px}
+    .tab-btn[data-tab="5"]{background:#e2e8f0}.gemini-view{display:none;flex-direction:column;gap:8px}#gemini-question{width:100%;box-sizing:border-box;height:75px;padding:8px;resize:vertical}#gemini-answer{min-height:140px;padding:10px;background:white;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #ccc;font-size:13px}.gemini-toolbar{display:flex;align-items:center;gap:8px}.gemini-toolbar:has(#gemini-pick-image){gap:3px;flex-wrap:nowrap;min-width:0}.gemini-toolbar:has(#gemini-pick-image)>button{font-size:clamp(9px,2.5vw,11px);white-space:nowrap;padding:4px 1px;min-width:0;flex:1 1 0;line-height:1.2}#gemini-status{font-size:12px}
 .persona-toolbar{display:flex;gap:4px;align-items:center}
 #persona-select{flex:1;min-width:0;height:29px;font-size:11px;padding:2px 4px;border:1px solid #cbd5e1;border-radius:4px;background:#fff}
 .persona-toolbar button,.persona-editor-actions button{height:29px;font-size:11px;white-space:nowrap}
@@ -758,7 +758,7 @@
             </div>
         </div>
 
-        <div id="gemini-view" class="gemini-view"><div class="persona-toolbar"><select id="persona-select" aria-label="페르소나 선택"></select><button type="button" id="persona-insert">넣기</button><button type="button" id="persona-edit">수정</button></div><div id="persona-editor"><div id="persona-slots"></div><div class="persona-editor-actions"><button type="button" id="persona-db-save">DB 저장</button><button type="button" id="persona-close">닫기</button></div></div><textarea id="gemini-question" maxlength="4000" placeholder="Gemini에게 질문하세요..."></textarea><div class="gemini-toolbar"><button type="button" id="gemini-send">질문</button><span id="gemini-status" role="status"></span></div><div class="gemini-toolbar"><input type="file" id="gemini-image-file" accept="image/png,image/jpeg,image/webp" style="display:none"><button type="button" id="gemini-pick-image">🖼 이미지 선택</button><button type="button" id="gemini-capture">Capture 사용</button><button type="button" id="gemini-upload-image" disabled>Storage 저장</button><button type="button" id="gemini-storage-list">Storage 목록</button></div><span id="gemini-image-status" role="status" style="font-size:11px;color:#475569"></span><div id="gemini-answer" aria-live="polite">여기에 답변이 표시됩니다.</div></div><!-- 웹 사이트 등록 영역 (4번 탭) -->
+        <div id="gemini-view" class="gemini-view"><div class="persona-toolbar"><select id="persona-select" aria-label="페르소나 선택"></select><button type="button" id="persona-insert">넣기</button><button type="button" id="persona-edit">수정</button></div><div id="persona-editor"><div id="persona-slots"></div><div class="persona-editor-actions"><button type="button" id="persona-db-save">DB 저장</button><button type="button" id="persona-close">닫기</button></div></div><textarea id="gemini-question" maxlength="4000" placeholder="Gemini에게 질문하세요..."></textarea><div class="gemini-toolbar"><button type="button" id="gemini-send">질문</button><span id="gemini-status" role="status"></span></div><div class="gemini-toolbar"><input type="file" id="gemini-image-file" accept="image/png,image/jpeg,image/webp" style="display:none"><button type="button" id="gemini-cancel-image">이미지 취소</button><button type="button" id="gemini-pick-image">이미지 선택</button><button type="button" id="gemini-capture">Capture 사용</button><button type="button" id="gemini-upload-image" disabled>Storage 저장</button><button type="button" id="gemini-storage-list" aria-expanded="false" aria-controls="gemini-storage-panel">Storage 열기</button></div><span id="gemini-image-status" role="status" style="font-size:11px;color:#475569"></span><div id="gemini-answer" aria-live="polite">여기에 답변이 표시됩니다.</div></div><!-- 웹 사이트 등록 영역 (4번 탭) -->
         <div id="website-tool-view" style="display: none;">
             <div class="bm-top-tip">≡ 드래그로 순서 변경</div>
 
@@ -1675,6 +1675,7 @@
             initMemoTool();
             websiteTool = initWebsiteTool();
             let selectedImage = null;
+            let imageRequestId = 0;
             const imageInput = document.getElementById('gemini-image-file');
             const imageStatus = document.getElementById('gemini-image-status');
             const uploadImageBtn = document.getElementById('gemini-upload-image');
@@ -1683,6 +1684,12 @@
                 uploadImageBtn.disabled = !image;
                 imageStatus.textContent = image ? '✅ 이미지 첨부 준비 완료 · Storage 미저장' : '';
             }
+            document.getElementById('gemini-cancel-image').addEventListener('click', () => {
+                imageRequestId++;
+                imageInput.value = '';
+                setImage(null);
+                imageStatus.textContent = '이미지 첨부가 취소되었습니다.';
+            });
             async function base64Of(file) {
                 return new Promise((resolve,reject) => {
                     const reader = new FileReader();
@@ -1695,24 +1702,33 @@
             imageInput.addEventListener('change', async () => {
                 const file = imageInput.files?.[0];
                 if (!file) return;
+                const requestId = ++imageRequestId;
+                imageInput.value = '';
                 if (file.size > 3*1024*1024 || !['image/png','image/jpeg','image/webp'].includes(file.type)) {
                     setImage(null); imageStatus.textContent = '❌ PNG/JPG/WEBP 3MB 이하만 지원'; return;
                 }
-                try {setImage({mimeType:file.type,data:await base64Of(file)});}
-                catch(e) {setImage(null); imageStatus.textContent=e.message;}
+                try {
+                    const data = await base64Of(file);
+                    if (requestId === imageRequestId) setImage({mimeType:file.type,data});
+                } catch(e) {
+                    if (requestId === imageRequestId) {setImage(null); imageStatus.textContent=e.message;}
+                }
             });
             document.getElementById('gemini-capture').addEventListener('click', async () => {
                 if (!navigator.mediaDevices?.getDisplayMedia) {
                     imageStatus.textContent = '❌ 화면 공유를 지원하지 않는 브라우저입니다.'; return;
                 }
+                const requestId = ++imageRequestId;
                 let stream;
                 try {
                     // Browser mandates a user-mediated screen/window sharing dialog.
                     stream = await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
+                    if (requestId !== imageRequestId) return;
                     const video = document.createElement('video');
                     video.muted = true;
                     video.srcObject = stream;
                     await video.play();
+                    if (requestId !== imageRequestId) return;
                     if (!video.videoWidth || !video.videoHeight) throw new Error('화면 프레임을 가져올 수 없습니다.');
                     const frame = document.createElement('canvas');
                     frame.width = video.videoWidth; frame.height = video.videoHeight;
@@ -1772,41 +1788,55 @@
                         do {encoded=output.toDataURL('image/jpeg',quality).split(',')[1];quality-=.12;}
                         while(encoded.length>2750000 && quality>.3);
                         if(encoded.length>2750000) {caption.textContent='캡처 이미지가 2MB를 초과합니다. 작은 영역을 선택해 주세요.';return;}
-                        setImage({mimeType:'image/jpeg',data:encoded});
+                        if (requestId === imageRequestId) setImage({mimeType:'image/jpeg',data:encoded});
                         overlay.remove();
                     });
                 } catch(e) {
-                    imageStatus.textContent=e.name==='NotAllowedError'?'화면 공유가 취소되었습니다.':'❌ 캡처 오류: '+e.message;
+                    if (requestId === imageRequestId) {
+                        imageStatus.textContent=e.name==='NotAllowedError'
+                            ? '화면 공유가 취소되었습니다.' + (selectedImage ? ' 기존 이미지는 첨부 중입니다.' : '')
+                            : '❌ 캡처 오류: '+e.message;
+                    }
                 } finally {if(stream)stream.getTracks().forEach(t=>t.stop());}
             });
             uploadImageBtn.addEventListener('click', async () => {
                 if (!selectedImage) return;
+                const uploadingImage = selectedImage;
                 uploadImageBtn.disabled=true;
                 imageStatus.textContent='Neon Storage 저장 중...';
                 try {
                     const response=await fetch('/api/upload-image',{
                         method:'POST',credentials:'same-origin',
                         headers:{'Content-Type':'application/json'},
-                        body:JSON.stringify({mimeType:selectedImage.mimeType,image:selectedImage.data})
+                        body:JSON.stringify({mimeType:uploadingImage.mimeType,image:uploadingImage.data})
                     });
                     const result=await response.json();
                     if(!response.ok)throw new Error(result.error || '업로드 오류');
-                    imageStatus.textContent='✅ Storage 저장 완료 · Gemini 첨부 준비 완료';
-                } catch(e) {imageStatus.textContent='❌ '+e.message;}
-                finally {uploadImageBtn.disabled=false;}
+                    if (selectedImage === uploadingImage) imageStatus.textContent='✅ Storage 저장 완료 · Gemini 첨부 준비 완료';
+                } catch(e) {if (selectedImage === uploadingImage) imageStatus.textContent='❌ '+e.message;}
+                finally {if (selectedImage === uploadingImage) uploadImageBtn.disabled=false;}
             });
-            document.getElementById('gemini-storage-list').addEventListener('click', async () => {
+            const storageListBtn = document.getElementById('gemini-storage-list');
+            function closeStoragePanel() {
+                document.getElementById('gemini-storage-panel')?.remove();
+                storageListBtn.textContent = 'Storage 열기';
+                storageListBtn.setAttribute('aria-expanded', 'false');
+            }
+            storageListBtn.addEventListener('click', async () => {
                 const old = document.getElementById('gemini-storage-panel');
-                if (old) { old.remove(); return; }
+                if (old) { closeStoragePanel(); return; }
                 const panel = document.createElement('div');
                 panel.id='gemini-storage-panel';
                 panel.style.cssText='background:#fff;border:1px solid #999;max-height:270px;overflow:auto;padding:5px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;';
                 panel.textContent='이미지 보관함 불러오는 중...';
                 document.getElementById('gemini-image-status').after(panel);
+                storageListBtn.textContent = 'Storage 닫기';
+                storageListBtn.setAttribute('aria-expanded', 'true');
                 try {
                     const response=await fetch('/api/storage-images',{credentials:'same-origin',cache:'no-store'});
                     const result=await response.json();
                     if(!response.ok) throw Error(result.error||'목록 오류');
+                    if (!panel.isConnected) return;
                     panel.replaceChildren();
                     if(!result.items?.length) { panel.textContent='저장된 이미지가 없습니다.';return; }
                     for(const item of result.items) {
@@ -1847,15 +1877,17 @@
                             }catch(e){ if(tab)tab.close();imageStatus.textContent='❌ '+e.message;}
                         };
                         attach.onclick=async()=>{
+                            const requestId = ++imageRequestId;
                             attach.disabled=true;
                             try {
                                 const r=await fetch('/api/storage-images?mode=data&key='+encodeURIComponent(item.key),{credentials:'same-origin'});
                                 const d=await r.json();
                                 if(!r.ok)throw Error(d.error||'이미지 불러오기 실패');
+                                if (requestId !== imageRequestId || !panel.isConnected) return;
                                 setImage({mimeType:d.mimeType,data:d.data});
                                 imageStatus.textContent='✅ 보관함 이미지 첨부 준비 완료';
-                                panel.remove();
-                            }catch(e){imageStatus.textContent='❌ '+e.message;}
+                                closeStoragePanel();
+                            }catch(e){if (requestId === imageRequestId && panel.isConnected) imageStatus.textContent='❌ '+e.message;}
                             finally {attach.disabled=false;}
                         };
                     }
@@ -1964,7 +1996,7 @@
             const geminiSend = document.getElementById('gemini-send');
             const geminiStatus = document.getElementById('gemini-status');
             const geminiAnswer = document.getElementById('gemini-answer');
-            // Match the compact mockup: answer above the four image controls.
+            // Match the compact mockup: answer above the five image controls.
             document.getElementById('gemini-pick-image').parentElement.before(geminiAnswer);
             geminiSend.addEventListener('click', async () => {
                 const question = geminiQuestion.value.trim();
